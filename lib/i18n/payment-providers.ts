@@ -9,6 +9,7 @@ const defaultNames: Record<string, string> = {
   STRIPE: "Stripe",
   HASHPAY: "HashPay",
   PERPAY: "PerPay",
+  PAYPAL: "PayPal",
 };
 
 const localizedNames: Record<StorefrontLocale, Record<string, string>> = {
