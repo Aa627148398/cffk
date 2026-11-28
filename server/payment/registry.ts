@@ -7,12 +7,13 @@ import {
   parseBepusdtConfig,
   parseEpayConfig,
   parseHashpayConfig,
+  parsePaypalConfig,
   parsePerpayConfig,
   parseStripeConfig,
   type PaymentProviderConfig,
 } from "@/lib/config-schemas";
 
-export type PaymentProviderKind = "ALIPAY" | "EPAY" | "BEPUSDT" | "STRIPE" | "HASHPAY" | "PERPAY";
+export type PaymentProviderKind = "ALIPAY" | "EPAY" | "BEPUSDT" | "STRIPE" | "HASHPAY" | "PERPAY" | "PAYPAL";
 export type PaymentChannel = "web" | "wap" | "face_to_face" | "alipay" | "wxpay";
 
 
@@ -109,6 +110,29 @@ export const paymentProviderDefinitions: Record<PaymentProviderKind, ProviderDef
     supportedCurrencies: "config",
     callbackResponse: "text",
   },
+  PAYPAL: {
+    provider: "PAYPAL",
+    title: "PayPal",
+    schemaVersion: 1,
+    fields: [
+      { key: "clientId", label: "Client ID", type: "text", required: true },
+      { key: "clientSecret", label: "Client Secret", type: "password", required: true, secret: true },
+      { key: "webhookId", label: "Webhook ID", type: "text", required: true, description: "在 PayPal 开发者后台为下方回调地址创建 Webhook 后得到的 ID，用于校验通知签名。" },
+      { key: "environment", label: "环境", type: "select", required: true, options: [{ label: "Live（正式）", value: "live" }, { label: "Sandbox（沙盒）", value: "sandbox" }] },
+      { key: "settlementCurrency", label: "结算币种", type: "select", required: true, options: [{ label: "USD", value: "USD" }, { label: "EUR", value: "EUR" }, { label: "GBP", value: "GBP" }, { label: "JPY", value: "JPY" }, { label: "TWD", value: "TWD" }] },
+      { key: "exchangeRate", label: "汇率", type: "number", required: true, description: "店内金额为人民币，下单时按此汇率换算为结算币种：1 人民币 = 汇率 × 结算币种（结算 USD 时约填 0.14）。" },
+      common.notifyUrl,
+      common.returnUrl,
+    ],
+    defaults: { schemaVersion: 1, clientId: "", clientSecret: "", webhookId: "", environment: "live", settlementCurrency: "USD", exchangeRate: 0.14, notifyUrl: "", returnUrl: "" },
+    parseConfig: parsePaypalConfig,
+    getChannels: () => ["web"],
+    createAdapter: (config) => createProviderAdapter("PAYPAL", config),
+    // Orders stay CNY-denominated; the adapter converts to the settlement
+    // currency when creating the PayPal order.
+    supportedCurrencies: ["CNY"],
+    callbackResponse: "text",
+  },
   HASHPAY: {
     provider: "HASHPAY",
     title: "HashPay",
@@ -137,6 +161,7 @@ const paymentNotifyPaths: Partial<Record<PaymentProviderKind, string>> = {
   STRIPE: "/api/payments/stripe/notify",
   HASHPAY: "/api/payments/hashpay/notify",
   PERPAY: "/api/payments/perpay/notify",
+  PAYPAL: "/api/payments/paypal/notify",
 };
 
 export function getProviderDefinition(provider: string) {

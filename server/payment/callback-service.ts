@@ -34,7 +34,7 @@ export class PaymentCallbackService {
       return this.response(provider, false, input);
     }
     // Acknowledge verified events that need no payment confirmation to avoid retries.
-    if (provider === "STRIPE" && result.verified && (result.message === "STRIPE_EVENT_IGNORED" || result.message === "STRIPE_PAYMENT_PENDING")) {
+    if (result.verified && ((provider === "STRIPE" && (result.message === "STRIPE_EVENT_IGNORED" || result.message === "STRIPE_PAYMENT_PENDING")) || (provider === "PAYPAL" && result.message === "PAYPAL_EVENT_IGNORED"))) {
       await logs.writeBestEffort({ provider, orderNo: result.orderNo, paymentOrderNo: result.paymentOrderNo, eventType: "NOTIFY", verifyStatus: "VERIFIED", message: result.message, payload: input.payload });
       return this.response(provider, true, input);
     }
