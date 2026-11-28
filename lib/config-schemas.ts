@@ -1,4 +1,5 @@
 import { isStorefrontLocale, type StorefrontLocale } from "@/lib/i18n/locale";
+import { isCurrencyCode, parseExchangeRate } from "@/lib/money";
 
 export type AlipayMode = "web" | "face_to_face";
 
@@ -50,6 +51,20 @@ export type StripeConfig = {
   returnUrl: string;
 };
 
+export type PaypalConfig = {
+  schemaVersion: 1;
+  clientId: string;
+  clientSecret: string;
+  webhookId: string;
+  environment: "live" | "sandbox";
+  /** Currency the buyer is charged in (uppercase code, never CNY). */
+  settlementCurrency: string;
+  /** 1 CNY = exchangeRate units of settlementCurrency (see lib/money). */
+  exchangeRate: number;
+  notifyUrl: string;
+  returnUrl: string;
+};
+
 export type HashpayConfig = {
   schemaVersion: 1;
   baseUrl: string;
@@ -69,7 +84,7 @@ export type PerpayConfig = {
   returnUrl: string;
 };
 
-export type PaymentProviderConfig = AlipayConfig | EpayConfig | BepusdtConfig | StripeConfig | HashpayConfig | PerpayConfig;
+export type PaymentProviderConfig = AlipayConfig | EpayConfig | BepusdtConfig | StripeConfig | HashpayConfig | PerpayConfig | PaypalConfig;
 
 export type EmailProviderConfig =
   | { kind: "smtp"; host: string; port: number; secure: boolean; username: string; password: string; authType?: "plain" | "login" | "cram-md5"; from: string; fromName?: string; replyTo?: string }
@@ -230,6 +245,28 @@ export function parseStripeConfig(json: string): StripeConfig {
     secretKey: requireString(value.secretKey, "secretKey"),
     webhookSecret: requireString(value.webhookSecret, "webhookSecret"),
     currency: requireString(value.currency, "currency").toLowerCase(),
+    notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
+    returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
+  };
+}
+
+export function parsePaypalConfig(json: string): PaypalConfig {
+  const value = parseJsonObject(json, "PayPal");
+  requireSchemaVersion(value, "schemaVersion");
+  const environment = value.environment === undefined ? "live" : value.environment;
+  if (environment !== "live" && environment !== "sandbox") throw new Error("Invalid configuration: environment must be live or sandbox");
+  const settlementCurrency = requireString(value.settlementCurrency, "settlementCurrency").toUpperCase();
+  if (!isCurrencyCode(settlementCurrency) || settlementCurrency === "CNY") throw new Error("Invalid configuration: settlementCurrency must be a supported non-CNY currency");
+  const exchangeRate = parseExchangeRate(value.exchangeRate);
+  if (exchangeRate === null) throw new Error("Invalid configuration: exchangeRate must be a positive number");
+  return {
+    schemaVersion: 1,
+    clientId: requireString(value.clientId, "clientId"),
+    clientSecret: requireString(value.clientSecret, "clientSecret"),
+    webhookId: requireString(value.webhookId, "webhookId"),
+    environment,
+    settlementCurrency,
+    exchangeRate,
     notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
     returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
   };
