@@ -25,6 +25,7 @@ export type PaymentCreateInput = {
   contactType: "EMAIL" | "QQ" | "TELEGRAM" | "OTHER";
   contactValue?: string;
   buyerNote?: string;
+  sourceTag?: string;
   addressId?: number;
   address?: PaymentAddressInput;
   discountCode?: string;
