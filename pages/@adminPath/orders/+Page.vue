@@ -26,6 +26,7 @@
       <template #cell-quantity="{ value }"><span>{{ value }}</span></template>
       <template #cell-deliveryType="{ value }"><span class="text-sm">{{ deliveryTypeLabel(value) }}</span></template>
       <template #cell-contactValue="{ value }"><span class="text-sm text-muted-foreground">{{ value || "-" }}</span></template>
+      <template #cell-sourceTag="{ value }"><span class="whitespace-nowrap text-xs text-muted-foreground">{{ value || "-" }}</span></template>
       <template #cell-amount="{ row }">{{ row.amount }}</template>
       <template #cell-delivery="{ row }"><Badge :variant="row.deliveryStatus === 'FAILED' ? 'destructive' : row.deliveryStatus === 'DELIVERED' ? 'default' : 'secondary'">{{ deliveryLabel(row.deliveryStatus) }}</Badge></template>
       <template #cell-status="{ row }"><Badge :variant="statusVariant(row.status)">{{ statusLabel(row.status) }}</Badge></template>
@@ -86,6 +87,10 @@
                     <div class="min-w-0 sm:col-span-2">
                       <dt class="text-xs text-muted-foreground">联系方式</dt>
                       <dd class="mt-1 wrap-break-word">{{ detail.order.contactType }} · {{ detail.order.contactValue || "-" }}</dd>
+                    </div>
+                    <div class="min-w-0 sm:col-span-2">
+                      <dt class="text-xs text-muted-foreground">来源</dt>
+                      <dd class="mt-1 wrap-break-word">{{ detail.order.sourceTag || "无（直接访问）" }}</dd>
                     </div>
                   </dl>
                 </CardContent>
@@ -230,7 +235,7 @@ const deliveryContents = computed(() => detail.value?.deliveries.flatMap((item) 
   }
 }) ?? []);
 const columns: AdminTableColumn<Order>[] = [
-  { key: "orderNo", label: "订单" }, { key: "productName", label: "商品" }, { key: "quantity", label: "数量" }, { key: "deliveryType", label: "发货方式" }, { key: "contactValue", label: "联系方式" }, { key: "amount", label: "金额" }, { key: "delivery", label: "发货" }, { key: "status", label: "订单状态" }, { key: "createdAt", label: "创建时间" },
+  { key: "orderNo", label: "订单" }, { key: "productName", label: "商品" }, { key: "quantity", label: "数量" }, { key: "deliveryType", label: "发货方式" }, { key: "contactValue", label: "联系方式" }, { key: "sourceTag", label: "来源" }, { key: "amount", label: "金额" }, { key: "delivery", label: "发货" }, { key: "status", label: "订单状态" }, { key: "createdAt", label: "创建时间" },
 ];
 const orders = ref<Order[]>([]); const detail = ref<Detail | null>(null); const detailOpen = ref(false); const loading = ref(false); const delivering = ref(false); const replenishingOrderId = ref<number | null>(null); const replenishDialogOpen = ref(false); const replenishTarget = ref<Order | null>(null); const page = ref(1); const pageSize = ref(10); const total = ref(0); const deliveryOpen = ref(false); const deliveryOrderId = ref<number | null>(null); const deliveryContent = ref("");
 const selectedIds = ref<string[]>([]); const actionDialogOpen = ref(false); const actionBusy = ref(false); const actionMode = ref<"DELETE_SELECTED" | "DELETE_FILTERED" | "CLOSE_PENDING">("DELETE_SELECTED");
