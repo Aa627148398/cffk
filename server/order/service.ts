@@ -36,6 +36,7 @@ export type CreateOrderInput = {
   contactType: ContactType;
   contactValue?: string;
   buyerNote?: string;
+  sourceTag?: string;
   locale?: StorefrontLocale;
   addressId?: number;
   address?: PaymentAddressInput;
@@ -59,6 +60,22 @@ export type CreatedOrder = {
 
 function fail(code: string): never {
   appError(code);
+}
+
+const SOURCE_TAG_PART_PATTERN = /^[a-z0-9][a-z0-9\-_]*$/;
+const SOURCE_TAG_PART_LIMITS = [32, 32, 64];
+
+/**
+ * Validate a client-supplied source tag ("source/medium/campaign", composed
+ * by lib/source-tag.ts). Anything that does not match the strict whitelist
+ * is dropped to null — attribution must never break or pollute an order.
+ */
+export function sanitizeSourceTag(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 128) return null;
+  const parts = value.trim().toLowerCase().split("/");
+  if (parts.length !== 3) return null;
+  const valid = parts.every((part, index) => part.length <= SOURCE_TAG_PART_LIMITS[index]! && SOURCE_TAG_PART_PATTERN.test(part));
+  return valid ? parts.join("/") : null;
 }
 
 function normalizePaymentChannel(provider: PaymentProvider, channel?: string) {
@@ -167,9 +184,10 @@ export async function createOrder(database: D1Database, input: CreateOrderInput,
   const productNameSnapshot = localizeContentText(item.name, productTranslations, input.locale, "name") ?? item.name;
   const productSkuNameSnapshot = localizeContentText(sku.name, readContentTranslations(sku.translationsJson, SKU_TRANSLATION_FIELDS), input.locale, "name") ?? sku.name;
   const statements: D1PreparedStatement[] = [
-    database.prepare("INSERT INTO `order` (orderNo, ownerUserId, productId, productSkuId, productNameSnapshot, productSkuNameSnapshot, unitPrice, quantity, amount, currency, exchangeRate, baseAmount, contactType, contactValue, contactEmailNormalized, buyerNote, locale, addressSnapshotJson, paymentProvider, paymentChannel, fulfillmentSourceSnapshot, deliveryTypeSnapshot, fixedDeliveryContentSnapshot, physicalStockReserved, discountCodeId, discountCodeStr, originalAmount, discountAmount, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+    database.prepare("INSERT INTO `order` (orderNo, ownerUserId, productId, productSkuId, productNameSnapshot, productSkuNameSnapshot, unitPrice, quantity, amount, currency, exchangeRate, baseAmount, contactType, contactValue, contactEmailNormalized, buyerNote, sourceTag, locale, addressSnapshotJson, paymentProvider, paymentChannel, fulfillmentSourceSnapshot, deliveryTypeSnapshot, fixedDeliveryContentSnapshot, physicalStockReserved, discountCodeId, discountCodeStr, originalAmount, discountAmount, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
       orderNo, ownerUserId, item.id, sku.id, productNameSnapshot, productSkuNameSnapshot, unitPrice, quantity, amount, currency, exchangeRate, baseAmount, input.contactType, contactValue,
       input.contactType === "EMAIL" ? normalizeOrderEmail(contactValue) : null, input.buyerNote?.trim() || null,
+      sanitizeSourceTag(input.sourceTag),
       input.locale ?? null,
       addressSnapshotJson, input.paymentProvider, paymentChannel, sku.fulfillmentSource, sku.deliveryType,
       sku.deliveryType === "FIXED_CARD" ? sku.fixedDeliveryContent!.trim() : null, reservePhysical ? 1 : 0,
