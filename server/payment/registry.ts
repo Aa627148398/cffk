@@ -57,7 +57,14 @@ export const paymentProviderDefinitions: Record<PaymentProviderKind, ProviderDef
     parseConfig: parseAlipayConfig,
     getChannels: (config) => {
       if (config.schemaVersion !== 1 || !("modes" in config)) return [];
-      return config.modes.map((mode) => mode === "web" ? "web" : "face_to_face");
+      const channels: PaymentChannel[] = [];
+      for (const mode of config.modes) {
+        // "web" mode covers both desktop page pay and mobile wap pay; the
+        // adapter picks alipay.trade.page.pay vs alipay.trade.wap.pay by channel.
+        if (mode === "web") channels.push("web", "wap");
+        else channels.push("face_to_face");
+      }
+      return channels;
     },
     createAdapter: (config) => createProviderAdapter("ALIPAY", config),
     supportedCurrencies: ["CNY"],
