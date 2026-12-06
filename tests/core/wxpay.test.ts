@@ -212,6 +212,38 @@ test("Wxpay Native create signs the APIv3 request and returns the code_url as a 
   }
 });
 
+test("Wxpay maps 35-char CFFK order numbers to WeChat's 32-char out_trade_no limit", async () => {
+  const originalFetch = globalThis.fetch;
+  const orderNo = "ORD0123456789abcdef0123456789abcdef";
+  const wxOrderNo = "0123456789abcdef0123456789abcdef";
+  assert.equal(orderNo.length, 35);
+  assert.equal(wxOrderNo.length, 32);
+  try {
+    const adapter = createProviderAdapter("WXPAY", wxpayConfig);
+    let createBody = "";
+    globalThis.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      createBody = await request.text();
+      return wxpayResponse({ code_url: "weixin://wxpay/bizpayurl?pr=longno" });
+    };
+    const payment = await adapter.create({ orderNo, amount: 100, subject: "Order", notifyUrl: wxpayConfig.notifyUrl, returnUrl: wxpayConfig.returnUrl });
+    assert.equal(payment.paymentOrderNo, orderNo);
+    assert.equal((JSON.parse(createBody) as Record<string, unknown>).out_trade_no, wxOrderNo);
+
+    let queryUrl = "";
+    globalThis.fetch = async (input) => {
+      queryUrl = String(input);
+      return wxpayResponse({ out_trade_no: wxOrderNo, transaction_id: "TXN-LONG", trade_state: "SUCCESS", amount: { total: 100, currency: "CNY" } });
+    };
+    const result = await adapter.query!({ orderNo, amount: 100 });
+    assert.equal(result.orderNo, orderNo);
+    assert.equal(result.status, "PAID");
+    assert.equal(new URL(queryUrl).pathname, `/v3/pay/transactions/out-trade-no/${wxOrderNo}`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Wxpay create rejects unverifiable responses and surfaces signed API errors", async () => {
   const originalFetch = globalThis.fetch;
   try {
