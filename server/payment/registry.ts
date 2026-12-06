@@ -10,10 +10,11 @@ import {
   parsePaypalConfig,
   parsePerpayConfig,
   parseStripeConfig,
+  parseWxpayConfig,
   type PaymentProviderConfig,
 } from "@/lib/config-schemas";
 
-export type PaymentProviderKind = "ALIPAY" | "EPAY" | "BEPUSDT" | "STRIPE" | "HASHPAY" | "PERPAY" | "PAYPAL";
+export type PaymentProviderKind = "ALIPAY" | "EPAY" | "BEPUSDT" | "STRIPE" | "HASHPAY" | "PERPAY" | "PAYPAL" | "WXPAY";
 export type PaymentChannel = "web" | "wap" | "face_to_face" | "alipay" | "wxpay";
 
 
@@ -159,6 +160,28 @@ export const paymentProviderDefinitions: Record<PaymentProviderKind, ProviderDef
     parseConfig: parsePerpayConfig, getChannels: () => [], createAdapter: (config) => createProviderAdapter("PERPAY", config), callbackResponse: "json",
     supportedCurrencies: ["CNY"],
   },
+  WXPAY: {
+    provider: "WXPAY",
+    title: "微信支付",
+    schemaVersion: 1,
+    fields: [
+      { key: "mchId", label: "商户号", type: "text", required: true },
+      { key: "appId", label: "绑定 APPID", type: "text", required: true },
+      { key: "certSerial", label: "商户证书序列号", type: "text", required: true },
+      { key: "privateKey", label: "商户私钥（PKCS#8 PEM）", type: "textarea", required: true, secret: true },
+      { key: "apiV3Key", label: "APIv3 密钥", type: "password", required: true, secret: true, description: "商户平台 API 安全中设置的 32 位 APIv3 密钥，用于解密支付回调。" },
+      { key: "platformCert", label: "平台证书 / 微信支付公钥（PEM）", type: "textarea", required: true, secret: true, description: "微信支付平台证书 PEM 或微信支付公钥 PEM，二选一，用于校验微信支付的响应与回调签名。" },
+      { key: "platformSerial", label: "平台证书序列号 / 公钥 ID", type: "text", required: true, description: "平台证书序列号，或微信支付公钥模式下的公钥 ID（PUB_KEY_ID_ 开头）。" },
+      common.notifyUrl,
+      common.returnUrl,
+    ],
+    defaults: { schemaVersion: 1, mchId: "", appId: "", certSerial: "", privateKey: "", apiV3Key: "", platformCert: "", platformSerial: "", notifyUrl: "", returnUrl: "" },
+    parseConfig: parseWxpayConfig,
+    getChannels: () => ["wxpay"],
+    createAdapter: (config) => createProviderAdapter("WXPAY", config),
+    supportedCurrencies: ["CNY"],
+    callbackResponse: "text",
+  },
 };
 
 const paymentNotifyPaths: Partial<Record<PaymentProviderKind, string>> = {
@@ -169,6 +192,7 @@ const paymentNotifyPaths: Partial<Record<PaymentProviderKind, string>> = {
   HASHPAY: "/api/payments/hashpay/notify",
   PERPAY: "/api/payments/perpay/notify",
   PAYPAL: "/api/payments/paypal/notify",
+  WXPAY: "/api/payments/wxpay/notify",
 };
 
 export function getProviderDefinition(provider: string) {
