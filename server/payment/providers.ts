@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { parseBepusdtConfig, parseEpayConfig, parseHashpayConfig, parseStripeConfig, parsePerpayConfig, parsePaypalConfig } from "@/lib/config-schemas";
+import { parseBepusdtConfig, parseEpayConfig, parseHashpayConfig, parseStripeConfig, parsePerpayConfig, parsePaypalConfig, parseWxpayConfig } from "@/lib/config-schemas";
 import { amountToMinor, isCurrencyCode, minorToAmount } from "@/lib/money";
 import { createPerpayAdapter } from "./perpay";
 import { createEpayAdapter } from "./epay";
 import { createPaypalAdapter } from "./paypal";
+import { createWxpayAdapter } from "./wxpay";
 import { createAlipayPayment, queryAlipayPayment, verifyAlipayCallback } from "./alipay";
 import type { PaymentAdapter, PaymentNotifyResult } from "./types";
 import type { PaymentChannel, PaymentProviderKind } from "./registry";
@@ -126,6 +127,7 @@ export function createProviderAdapter(provider: PaymentProviderKind, config: Rec
   }
   if (provider === "PAYPAL") return createPaypalAdapter(parsePaypalConfig(json));
   if (provider === "PERPAY") return createPerpayAdapter(parsePerpayConfig(json));
+  if (provider === "WXPAY") return createWxpayAdapter(parseWxpayConfig(json));
   const parsed = parseHashpayConfig(json);
   const hashpayCurrency = isCurrencyCode(parsed.currency) ? parsed.currency : "CNY";
   return {
