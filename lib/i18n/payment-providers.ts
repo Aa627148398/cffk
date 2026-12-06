@@ -10,12 +10,13 @@ const defaultNames: Record<string, string> = {
   HASHPAY: "HashPay",
   PERPAY: "PerPay",
   PAYPAL: "PayPal",
+  WXPAY: "微信支付",
 };
 
 const localizedNames: Record<StorefrontLocale, Record<string, string>> = {
   "zh-CN": defaultNames,
-  "zh-TW": { ALIPAY: "支付寶", EPAY: "易支付" },
-  "en-US": { ALIPAY: "Alipay", EPAY: "EPay" },
+  "zh-TW": { ALIPAY: "支付寶", EPAY: "易支付", WXPAY: "微信支付" },
+  "en-US": { ALIPAY: "Alipay", EPAY: "EPay", WXPAY: "WeChat Pay" },
 };
 
 /**
