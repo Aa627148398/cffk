@@ -164,6 +164,24 @@ function requireAmount(amount: number) {
   return amount;
 }
 
+/**
+ * 微信支付 out_trade_no 上限 32 字符，而 CFFK 订单号（generateOrderNo）是
+ * "ORD" + 32 位十六进制 = 35 字符，直接提交会被微信以 PARAM_ERROR 拒绝；
+ * 且微信的错误响应不带签名，在 wxpayRequest 里会先被误报成验签失败。
+ * 映射规则：ORD 前缀订单号去掉前缀（恰好 32 字符），回调/查询时再补回；
+ * 其它不超过 32 字符的订单号原样使用；更长的异常格式取末 32 字符兜底
+ * （现行订单号只有 generateOrderNo 一种格式，此分支不会实际触发）。
+ */
+function toWxOutTradeNo(orderNo: string) {
+  if (/^ORD[0-9a-f]{32}$/.test(orderNo)) return orderNo.slice(3);
+  if (orderNo.length <= 32) return orderNo;
+  return orderNo.slice(-32);
+}
+
+function fromWxOutTradeNo(wxOutTradeNo: string) {
+  return /^[0-9a-f]{32}$/.test(wxOutTradeNo) ? `ORD${wxOutTradeNo}` : wxOutTradeNo;
+}
+
 function tradeStateStatus(tradeState: unknown) {
   if (tradeState === "SUCCESS") return "PAID" as const;
   if (tradeState === "CLOSED" || tradeState === "REVOKED" || tradeState === "PAYERROR") return "FAILED" as const;
@@ -188,7 +206,7 @@ export async function createWxpayPayment(input: {
     appid: config.appId,
     mchid: config.mchId,
     description: input.subject.slice(0, 127),
-    out_trade_no: input.orderNo,
+    out_trade_no: toWxOutTradeNo(input.orderNo),
     notify_url: notifyUrl,
     amount: { total: amount, currency: "CNY" },
   });
@@ -222,7 +240,7 @@ export async function createWxpayJsapiPayment(input: {
     appid: config.appId,
     mchid: config.mchId,
     description: input.subject.slice(0, 127),
-    out_trade_no: input.orderNo,
+    out_trade_no: toWxOutTradeNo(input.orderNo),
     notify_url: notifyUrl,
     amount: { total: amount, currency: "CNY" },
     payer: { openid: input.openid },
@@ -244,12 +262,12 @@ export async function queryWxpayPayment(configJson: string, orderNo: string, _am
   const config = parseWxpayConfig(configJson);
   const failure = (message: string): PaymentQueryResult => ({ provider: "WXPAY", verified: false, orderNo, status: "PENDING", message });
   try {
-    const path = `/v3/pay/transactions/out-trade-no/${encodeURIComponent(orderNo)}?mchid=${encodeURIComponent(config.mchId)}`;
+    const path = `/v3/pay/transactions/out-trade-no/${encodeURIComponent(toWxOutTradeNo(orderNo))}?mchid=${encodeURIComponent(config.mchId)}`;
     const { status, ok, body } = await wxpayRequest(config, "GET", path);
     if (status === 404 && body?.code === "ORDER_NOT_EXIST") {
       return { provider: "WXPAY", verified: true, orderNo, paymentOrderNo: orderNo, status: "PENDING", message: "WXPAY_TRADE_NOT_EXIST" };
     }
-    if (!ok || !body || body.out_trade_no !== orderNo) return failure("WXPAY_QUERY_FAILED");
+    if (!ok || !body || body.out_trade_no !== toWxOutTradeNo(orderNo)) return failure("WXPAY_QUERY_FAILED");
     const amounts = body.amount as { total?: unknown; currency?: unknown } | undefined;
     return {
       provider: "WXPAY",
@@ -316,7 +334,7 @@ export async function verifyWxpayCallback(configJson: string, input: { rawBody?:
   } catch {
     return notifyResult({ verified: false, status: "FAILED", message: "WXPAY_CALLBACK_DECRYPT_FAILED" });
   }
-  const orderNo = typeof transaction.out_trade_no === "string" ? transaction.out_trade_no : undefined;
+  const orderNo = typeof transaction.out_trade_no === "string" ? fromWxOutTradeNo(transaction.out_trade_no) : undefined;
   if (!orderNo || transaction.mchid !== config.mchId || transaction.appid !== config.appId) {
     return notifyResult({ verified: false, orderNo, status: "FAILED", message: "WXPAY_CALLBACK_MERCHANT_MISMATCH" });
   }
@@ -354,7 +372,7 @@ export async function refundWxpayPayment(input: {
   }
   const notifyUrl = input.notifyUrl?.trim() || config.notifyUrl?.trim();
   const { status, ok, body } = await wxpayRequest(config, "POST", "/v3/refund/domestic/refunds", {
-    out_trade_no: input.orderNo,
+    out_trade_no: toWxOutTradeNo(input.orderNo),
     out_refund_no: input.refundNo,
     ...(input.reason?.trim() ? { reason: input.reason.trim().slice(0, 80) } : {}),
     ...(notifyUrl ? { notify_url: notifyUrl } : {}),
