@@ -8,6 +8,9 @@ describe("storefront payment provider names", () => {
     expect(displayPaymentProviderName("ALIPAY", "支付宝", "zh-TW")).toBe("支付寶");
     expect(displayPaymentProviderName("ALIPAY", "支付宝", "zh-CN")).toBe("支付宝");
     expect(displayPaymentProviderName("EPAY", "易支付", "en-US")).toBe("EPay");
+    expect(displayPaymentProviderName("WXPAY", "微信支付", "en-US")).toBe("WeChat Pay");
+    expect(displayPaymentProviderName("WXPAY", "微信支付", "zh-TW")).toBe("微信支付");
+    expect(displayPaymentProviderName("WXPAY", "微信支付", "zh-CN")).toBe("微信支付");
   });
 
   test("keeps brand names as-is", () => {
