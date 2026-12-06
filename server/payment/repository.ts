@@ -30,7 +30,10 @@ export function paymentRepository(database: D1Database) {
       // Alipay callbacks carry the platform trade number while creation records
       // the merchant order number. Epay callbacks are matched by their signed
       // merchant order number, so the attempt lookup stays order-scoped.
-      if (paymentOrderNo && provider !== "ALIPAY" && provider !== "EPAY") conditions.push(eq(paymentAttempt.paymentOrderNo, paymentOrderNo));
+      // Wxpay has the same shape: creation records the merchant order number
+      // while the notify carries the WeChat transaction id, which does not
+      // exist until the buyer pays — so it stays order-scoped too.
+      if (paymentOrderNo && provider !== "ALIPAY" && provider !== "EPAY" && provider !== "WXPAY") conditions.push(eq(paymentAttempt.paymentOrderNo, paymentOrderNo));
       const [record] = await db.select().from(paymentAttempt).where(and(...conditions)).orderBy(desc(paymentAttempt.id)).limit(1);
       return record ?? null;
     },
