@@ -84,7 +84,27 @@ export type PerpayConfig = {
   returnUrl: string;
 };
 
-export type PaymentProviderConfig = AlipayConfig | EpayConfig | BepusdtConfig | StripeConfig | HashpayConfig | PerpayConfig | PaypalConfig;
+export type WxpayConfig = {
+  schemaVersion: 1;
+  /** 微信支付商户号。 */
+  mchId: string;
+  /** 与商户号绑定的 APPID（公众号/小程序/开放平台应用）。 */
+  appId: string;
+  /** 商户 API 证书序列号。 */
+  certSerial: string;
+  /** 商户 API 私钥（PKCS#8 PEM）。 */
+  privateKey: string;
+  /** APIv3 密钥，固定 32 个字符。 */
+  apiV3Key: string;
+  /** 微信支付平台证书 PEM 或微信支付公钥 PEM，二选一，用于验签响应与回调。 */
+  platformCert: string;
+  /** 平台证书序列号，或微信支付公钥模式下的公钥 ID（PUB_KEY_ID_ 开头）。 */
+  platformSerial: string;
+  notifyUrl: string;
+  returnUrl: string;
+};
+
+export type PaymentProviderConfig = AlipayConfig | EpayConfig | BepusdtConfig | StripeConfig | HashpayConfig | PerpayConfig | PaypalConfig | WxpayConfig;
 
 export type EmailProviderConfig =
   | { kind: "smtp"; host: string; port: number; secure: boolean; username: string; password: string; authType?: "plain" | "login" | "cram-md5"; from: string; fromName?: string; replyTo?: string }
@@ -309,6 +329,25 @@ export function parsePerpayConfig(json: string): PerpayConfig {
     baseUrl: parsed.origin,
     apiSecret: requirePerpaySecret(value.apiSecret, "apiSecret"),
     webhookSecret: requirePerpaySecret(value.webhookSecret, "webhookSecret"),
+    notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
+    returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
+  };
+}
+
+export function parseWxpayConfig(json: string): WxpayConfig {
+  const value = parseJsonObject(json, "Wxpay");
+  requireSchemaVersion(value, "schemaVersion");
+  const apiV3Key = requireString(value.apiV3Key, "apiV3Key");
+  if (new TextEncoder().encode(apiV3Key).length !== 32) throw new Error("Invalid configuration: apiV3Key must be 32 bytes");
+  return {
+    schemaVersion: 1,
+    mchId: requireString(value.mchId, "mchId"),
+    appId: requireString(value.appId, "appId"),
+    certSerial: requireString(value.certSerial, "certSerial"),
+    privateKey: requireString(value.privateKey, "privateKey"),
+    apiV3Key,
+    platformCert: requireString(value.platformCert, "platformCert"),
+    platformSerial: requireString(value.platformSerial, "platformSerial"),
     notifyUrl: requirePaymentUrl(value.notifyUrl, "notifyUrl", true),
     returnUrl: requirePaymentUrl(value.returnUrl, "returnUrl", true),
   };
