@@ -28,7 +28,7 @@
                   <p class="mt-1 text-4xl font-bold tracking-tight text-primary sm:text-5xl">{{ formatCnyMinor(payableAmount) }}<CurrencyHint currency="CNY" /></p>
                   <p class="mt-3 text-sm font-medium leading-6 text-foreground">{{ messages.checkout.exactAmountNotice }}</p>
                 </div>
-                <p class="font-medium">{{ messages.checkout.scanWithAlipay }}</p>
+                <p class="font-medium">{{ order.paymentProvider === "WXPAY" ? messages.checkout.scanWithWechat : messages.checkout.scanWithAlipay }}</p>
                 <div class="w-full max-w-72"><PaymentQrCode v-if="qrCode" :value="qrCode" /><p v-else class="py-16 text-sm text-muted-foreground">{{ messages.checkout.preparingQrCode }}</p></div>
                 <p class="text-xs text-muted-foreground">{{ messages.checkout.autoRefreshNotice }}</p>
               </template>
@@ -120,6 +120,6 @@ async function resumePayment() {
   } catch (cause) { error.value = userErrorMessage(cause, messages.value.checkout.errors.qrCodeFailed); } finally { resuming.value = false; }
 }
 function paymentStatusLabel(status: PublicOrder["paymentStatus"]) { return { UNPAID: messages.value.checkout.paymentStatus.unpaid, PAID: messages.value.checkout.paymentStatus.paid, FAILED: messages.value.checkout.paymentStatus.failed }[status]; }
-function isQrPaymentOrder(record: PublicOrder) { return record.paymentProvider === "PERPAY" || (record.paymentProvider === "ALIPAY" && record.paymentChannel === "face_to_face"); }
+function isQrPaymentOrder(record: PublicOrder) { return record.paymentProvider === "PERPAY" || record.paymentProvider === "WXPAY" || (record.paymentProvider === "ALIPAY" && record.paymentChannel === "face_to_face"); }
 function isPerpayQrPaymentOrder(record: PublicOrder) { return record.paymentProvider === "PERPAY"; }
 </script>
