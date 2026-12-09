@@ -32,6 +32,7 @@ export default {
     paymentStatusLabel: "Payment status",
     exactAmountNotice: "Pay exactly this amount. The amount must match precisely.",
     scanWithAlipay: "Scan the code with Alipay to pay",
+    scanWithWechat: "Scan the code with WeChat to pay",
     qrCodeLabel: "Alipay payment QR code",
     preparingQrCode: "Preparing the payment QR code...",
     autoRefreshNotice: "This page updates the order status automatically after payment.",

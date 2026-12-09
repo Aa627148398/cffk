@@ -231,6 +231,7 @@ export default {
     paymentStatusLabel: "付款狀態",
     exactAmountNotice: "請依此金額付款，金額必須完全一致",
     scanWithAlipay: "請使用支付寶掃碼付款",
+    scanWithWechat: "請使用微信掃碼付款",
     qrCodeLabel: "支付寶付款 QR Code",
     preparingQrCode: "正在準備收款 QR Code...",
     autoRefreshNotice: "付款完成後，頁面會自動更新訂單狀態。",
