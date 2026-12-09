@@ -119,9 +119,9 @@ export async function createAlipayPayment(input: {
 
   const response = await fetch(`${gateway}?${new URLSearchParams(parameters).toString()}`);
   const body = await response.json() as Record<string, unknown>;
-  const result = body.alipay_trade_precreate_response as { code?: string; msg?: string; out_trade_no?: string; qr_code?: string } | undefined;
+  const result = body.alipay_trade_precreate_response as { code?: string; msg?: string; sub_code?: string; sub_msg?: string; out_trade_no?: string; qr_code?: string } | undefined;
   if (!response.ok || result?.code !== "10000" || !result.qr_code || !result.out_trade_no) {
-    throw new AlipayError(`ALIPAY_PRECREATE_FAILED:${result?.code ?? response.status}`);
+    throw new AlipayError(`ALIPAY_PRECREATE_FAILED:${result?.code ?? response.status}${result?.sub_code ? `:${result.sub_code}` : ""}`);
   }
   return { mode: "face_to_face" as const, qrCode: result.qr_code, paymentOrderNo: result.out_trade_no };
 }
