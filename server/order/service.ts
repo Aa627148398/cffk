@@ -244,8 +244,16 @@ export async function confirmOrderPayment(database: D1Database, orderId: number)
     const delivery = await deliverPaidOrder(database, orderId);
     return { outcome: delivery.status === "FAILED" ? "DELIVERY_FAILED" : "ALREADY_PAID", deliveryError: delivery.errorCode };
   }
-  if (record.status === "CLOSED" && record.paymentStatus === "UNPAID") return { outcome: "PAYMENT_EXCEPTION" };
-  if (!canConfirmPayment(record.status, record.paymentStatus)) return { outcome: "NOT_PAYABLE" };
+  // Repair path: callers reach this function only after the provider
+  // result has been verified, so a CLOSED + UNPAID order here means the
+  // money actually arrived after the order was closed (e.g. the buyer
+  // still held a live QR code). Dead-ending at PAYMENT_EXCEPTION left
+  // the money taken with no order behind it, and the admin replenish
+  // action cannot recover it either (it requires PENDING). Repair the
+  // order into a paid one through the normal transition below, and
+  // raise a PAYMENT_EXCEPTION event so a human still reviews the case.
+  const repairingClosedOrder = record.status === "CLOSED" && record.paymentStatus === "UNPAID";
+  if (!repairingClosedOrder && !canConfirmPayment(record.status, record.paymentStatus)) return { outcome: "NOT_PAYABLE" };
 
   // Do not mark a supplier order paid until the same live quote used for
   // purchase confirms that the upstream SKU is currently orderable.
@@ -256,20 +264,26 @@ export async function confirmOrderPayment(database: D1Database, orderId: number)
 
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
-  if (record.discountCodeId !== null) {
+  // A closed order's discount reservation was already released when it
+  // closed, so the repair path must not convert it a second time (the
+  // guarded statement also requires PENDING and would abort the batch).
+  if (record.discountCodeId !== null && !repairingClosedOrder) {
     statements.push(
       database.prepare("UPDATE discountCode SET reservedCount = reservedCount - 1, usedCount = usedCount + 1, updatedAt = ? WHERE id = ? AND reservedCount > 0 AND EXISTS (SELECT 1 FROM `order` WHERE id = ? AND status = 'PENDING' AND paymentStatus = 'UNPAID')").bind(now, record.discountCodeId, orderId),
       database.prepare("INSERT INTO transactionGuard (id, value) VALUES (1, changes()) ON CONFLICT(id) DO UPDATE SET value = excluded.value"),
     );
   }
   statements.push(
-    database.prepare("UPDATE `order` SET status = 'PAID', paymentStatus = 'PAID', paidAt = ?, updatedAt = ? WHERE id = ? AND status = 'PENDING' AND paymentStatus = 'UNPAID'").bind(now, now, orderId),
+    database.prepare("UPDATE `order` SET status = 'PAID', paymentStatus = 'PAID', paidAt = ?, updatedAt = ? WHERE id = ? AND status IN ('PENDING', 'CLOSED') AND paymentStatus = 'UNPAID'").bind(now, now, orderId),
     database.prepare("INSERT INTO transactionGuard (id, value) VALUES (1, changes()) ON CONFLICT(id) DO UPDATE SET value = excluded.value"),
   );
   if (record.fulfillmentSource === "LOCAL" && (record.deliveryType === "CARD_AUTO" || record.deliveryType === "FIXED_CARD")) {
     statements.push(database.prepare("INSERT INTO automaticDeliveryJob (orderId, status, attemptCount, createdAt, updatedAt) SELECT id, 'PENDING', 0, ?, ? FROM `order` WHERE id = ? AND paymentStatus = 'PAID' ON CONFLICT(orderId) DO NOTHING").bind(now, now, orderId));
   }
   statements.push(database.prepare("INSERT INTO orderEvent (eventKey, orderId, scene, status, attemptCount, availableAt, createdAt, updatedAt) SELECT 'order-paid:' || id, id, 'ORDER_PAID', 'PENDING', 0, ?, ?, ? FROM `order` WHERE id = ? AND paymentStatus = 'PAID' ON CONFLICT(eventKey) DO NOTHING").bind(now, now, now, orderId));
+  if (repairingClosedOrder) {
+    statements.push(database.prepare("INSERT INTO orderEvent (eventKey, orderId, scene, errorMessage, status, attemptCount, availableAt, createdAt, updatedAt) SELECT 'payment-exception-repair:' || id, id, 'PAYMENT_EXCEPTION', '订单关闭后收到已核验付款，系统已自动补单并交付，请人工复核这笔收款。', 'PENDING', 0, ?, ?, ? FROM `order` WHERE id = ? AND paymentStatus = 'PAID' ON CONFLICT(eventKey) DO NOTHING").bind(now, now, now, orderId));
+  }
   try {
     await database.batch(statements);
   } catch {
